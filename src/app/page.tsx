@@ -158,7 +158,7 @@ ORDER BY b.market_segment,
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/zain-hassan.jpg" width="716" height="716" alt="Zain Hassan" loading="lazy" />
               <p className="profile-name">Zain Hassan</p>
-              <p>I grew up in a farming family. That is why I like numbers that help with real decisions, in a company, in a shop or on a farm.</p>
+              <p>I analyze company results and market data to show how a business is growing, what it earns and where the risks are. I take each project from raw data to a clear report.</p>
               <a className="button blue" href={person.cv} download>Download my CV</a>
             </div>
             <div className="history">
