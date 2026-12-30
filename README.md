@@ -1,16 +1,14 @@
-# Zain Hassan — Business Data Analytics Portfolio
+# Zain Hassan: portfolio
 
-Portfolio for freelance data work and analytics opportunities. Built with Next.js, TypeScript, Tailwind CSS, and Framer Motion, deployed as a static site on Firebase Hosting.
+My portfolio as an aspiring financial analyst. It shows my projects on Fauji Fertilizer, five chip companies, RetailIQ and SQL, with charts made from the real project data.
 
-## Focus
+Live site: https://zainportfolio-007.web.app
 
-SQL and relational databases, Power BI dashboards, Excel reporting, and C# data applications. Studying BS Business Data Analytics at UET Lahore.
+Built with Next.js and TypeScript. It is a static site on Firebase Hosting.
 
-The existing blue/navy theme is preserved. The Portfolio Lab contains five clearly labelled demo case studies with synthetic sample data, not commissioned client work. Each has three consistent dashboard views, a problem statement, approach, findings, recommendation and limitations.
+## Run it
 
-## Development
-
-Use Node.js 22 and npm:
+Use Node.js 22.
 
 ```sh
 npm ci
@@ -20,39 +18,33 @@ npm run typecheck
 npm run build
 ```
 
-`npm run build` exports to `out/`. Never commit generated output, local environment files, or credentials.
+`npm run build` writes the site to `out/`.
 
-## Deployment
+## Where things are
 
-The workflow validates pull requests and deploys `main` to Firebase project `zainportfolio-007`. Configure the GitHub Actions secret `FIREBASE_SERVICE_ACCOUNT_ZAINPORTFOLIO_007` with a service account authorized for this project. No credentials belong in browser code. The previous duplicate workflows pointed to another project and were removed.
+| File | What it holds |
+|---|---|
+| `src/data/site.ts` | Contact links and the numbers behind the charts |
+| `src/app/page.tsx` | All the text on the page |
+| `src/app/globals.css` | Colors and layout |
+| `src/components/` | The company panel, the risk chart and the picture viewer |
+| `public/work/` | Screenshots of the projects |
+| `public/Zain_Hassan_CV.pdf` | The CV. Replace this file to update it |
+| `scripts/check-browser.mjs` | Checks for phone and computer sizes |
 
-Default canonical origin: https://zainportfolio-007.web.app. If a custom domain is used, set the GitHub repository variable `SITE_URL` to its HTTPS origin before building. Confirm the real production hostname before publishing.
+## Where the numbers come from
 
-## Contact delivery — activation required
+- Fauji Fertilizer: `ffc_annual_clean.csv` and `ffc_operations_clean.csv` in [FFC-Intelligence-Analytics](https://github.com/zainh0277-art/FFC-Intelligence-Analytics)
+- Chip companies: `market_prices_clean.csv` in [semiconductor-sector-intelligence](https://github.com/zainh0277-art/semiconductor-sector-intelligence), 4 January 2021 to 31 December 2025. Return is CAGR, volatility is yearly (252 trading days), and the worst fall is the maximum drawdown
 
-The form posts to FormSubmit for `zainh0277@gmail.com`, including name, email, message, a honeypot and default CAPTCHA. It no longer opens Gmail or claims a message was sent locally. FormSubmit handles confirmation/errors. Direct email and WhatsApp remain available.
+## Publishing
 
-Before launch, submit once from the deployed site, open the activation email in the destination inbox, and confirm the form. Then send a second test and verify that it reaches the inbox and Reply-To uses the sender address. Until these steps are complete, delivery is unverified. Do not include sensitive client data in test submissions. The site discloses FormSubmit processing beside the form.
+A push to `main` checks the site and publishes it to Firebase. The workflow needs the repository secret `FIREBASE_SERVICE_ACCOUNT_ZAINPORTFOLIO_007`. Never put a key or password in the code.
 
-## SEO and discovery
+## Contact form
 
-The build includes a canonical URL, descriptive metadata, social preview, ProfilePage/Person structured data, robots.txt and sitemap.xml. Firebase returns real 404s for missing routes instead of rewriting every URL to the homepage.
+The form uses FormSubmit. The first message sends an activation email to the inbox. Open it once, then send a second message to check that it arrives.
 
-See [Launch and discovery checklist](docs/launch-checklist.md) for remaining owner actions. Search inclusion, rankings, AI recommendations and hiring are not guaranteed.
+The font is Archivo, under the SIL Open Font License.
 
-## Content
-
-- `src/data/personal.ts`: contact details and introduction
-- `src/data/skills.ts`: skill categories without arbitrary percentages
-- `src/components/sections/ServicesSection.tsx`: services and deliverables
-- `src/data/projects.ts`: typed project registry
-- `src/data/demo-projects.json`: generated case study content
-- `public/projects/`: 15 dashboard SVGs and five downloadable sample datasets
-- `scripts/generate-demo-projects.py`: reproducible source for all demo content and visuals
-- `src/lib/site.ts`: canonical origin and search description
-
-Contact: [zainh0277@gmail.com](mailto:zainh0277@gmail.com) · [LinkedIn](https://www.linkedin.com/in/zain-hassan-13859b371/) · [GitHub](https://github.com/zainh0277-art)
-
-## Rebuild demo dashboards
-
-Run `python3 scripts/generate-demo-projects.py` from the repository, then build normally. The generator uses only Python's standard library. Every view for a given project uses the same six records. Amounts and ratios are derived from those records, not claimed client outcomes. Views are static SVGs; the accessible portfolio gallery provides view switching and full-size inspection. No live Power BI report or paid client result is implied.
+My projects are for learning. They are not investment advice.

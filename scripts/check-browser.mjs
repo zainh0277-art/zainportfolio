@@ -1,95 +1,68 @@
 import assert from 'node:assert/strict';
-import http from 'node:http';
 import { chromium } from 'playwright';
-(async () => {
-  // Wait for the static server before starting; CI starts it in the background.
+
+const url = process.env.CHECK_URL || 'http://127.0.0.1:4173';
+const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
+try {
+  const page = await browser.newPage();
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+
+  // Wait for the static server; CI starts it in the background.
   for (let attempt = 0; ; attempt++) {
-    try {
-      await new Promise((resolve, reject) => {
-        const request = http.get('http://127.0.0.1:4173', response => {
-          response.resume();
-          response.on('end', () => response.statusCode === 200 ? resolve() : reject(new Error('Server not ready')));
-          response.on('error', reject);
-        });
-        request.on('error', reject);
-        request.setTimeout(2000, () => request.destroy(new Error('Server timeout')));
-      });
-      break;
-    }
+    try { await page.goto(url); break; }
     catch (error) { if (attempt >= 30) throw error; await new Promise(resolve => setTimeout(resolve, 200)); }
   }
-  const browser = await chromium.launch({ headless: true });
-  try {
-    const page = await browser.newPage();
-    const errors = [];
-    page.on('pageerror', error => errors.push(error.message));
-    for (const [width, height] of [[320, 900], [375, 900], [667, 375], [768, 900], [1024, 900], [1440, 900]]) {
-      await page.setViewportSize({ width, height });
-      await page.goto('http://127.0.0.1:4173');
-      await page.locator('#contact').scrollIntoViewIfNeeded();
-      await page.waitForTimeout(1000);
-      const overflow = await page.evaluate(() => ({
-        viewport: innerWidth, width: document.documentElement.scrollWidth,
-        elements: [...document.querySelectorAll('body *')].filter(el => { const box = el.getBoundingClientRect(); return box.width && (box.right > innerWidth + 1 || box.left < -1); }).slice(0, 12).map(el => ({ tag: el.tagName, className: el.className, right: el.getBoundingClientRect().right })),
-      }));
-      assert.ok(overflow.width <= overflow.viewport, `Overflow at ${width}px: ${JSON.stringify(overflow)}`);
-      assert.equal(await page.locator('h1').count(), 1);
-      assert.equal(await page.locator('form').getAttribute('method'), 'POST');
-      assert.equal(await page.locator('form').getAttribute('action'), 'https://formsubmit.co/zainh0277@gmail.com');
-      await page.getByLabel('Your Name', { exact: true }).fill('Validation test');
-      await page.getByLabel('Email Address', { exact: true }).fill('invalid-email');
-      assert.equal(await page.locator('form').evaluate(form => form.checkValidity()), false);
-      await page.getByLabel('Email Address', { exact: true }).fill('test@example.com');
-      await page.getByLabel('Message', { exact: true }).fill('Browser validation only, no email sent.');
-      assert.equal(await page.locator('form').evaluate(form => form.checkValidity()), true);
-      if (width < 768) {
-        const toggle = page.getByRole('button', { name: 'Toggle menu' });
-        await toggle.click();
-        assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
-        await page.locator('#mobile-menu a[href="#services"]').click();
-        assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+
+  for (const [width, height] of [[320, 900], [375, 900], [667, 375], [768, 900], [1024, 900], [1440, 900]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto(url);
+    const pageWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+    assert.ok(pageWidth <= width, `Page is ${pageWidth}px wide at ${width}px`);
+    assert.equal(await page.locator('h1').count(), 1);
+
+    // Company panel: each measure changes the reading.
+    await page.getByRole('button', { name: 'Net margin', exact: true }).click();
+    await page.getByRole('button', { name: /2022$/ }).click();
+    assert.match(await page.locator('.panel .readout').innerText(), /18\.3% of its revenue as profit in 2022/);
+
+    // Risk chart: choosing a company changes the reading.
+    await page.getByRole('button', { name: /^Intel: return/ }).focus();
+    assert.match(await page.locator('.risk .readout').innerText(), /Intel returned −3\.9% a year/);
+
+    // Every screen opens larger and closes again.
+    for (const shots of await page.locator('.shots').all()) {
+      for (const tab of await shots.locator('.shot-tabs button').all()) {
+        await tab.click();
+        await shots.locator('.shot-main').click();
+        const picture = shots.locator('dialog img');
+        await picture.waitFor();
+        await picture.evaluate(img => img.decode());
+        await shots.getByRole('button', { name: 'Close' }).click();
+        assert.equal(await shots.locator('dialog').evaluate(d => d.open), false);
       }
-      console.log(`PASS: ${width}x${height} layout, form validation and navigation`);
     }
-    for (const width of [375, 1440]) {
-      await page.setViewportSize({ width, height: 900 });
-      await page.goto('http://127.0.0.1:4173');
-      const cards = page.locator('#projects button[aria-label^="Read "]');
-      assert.equal(await cards.count(), 5);
-      for (let index = 0; index < 5; index++) {
-        const card = cards.nth(index);
-        await card.click();
-        const dialog = page.getByRole('dialog');
-        await dialog.waitFor({ state: 'visible' });
-        assert.equal(await dialog.getByRole('heading', { name: 'Problem statement' }).count(), 1);
-        assert.equal(await dialog.getByRole('heading', { name: 'Solution approach' }).count(), 1);
-        for (const name of ['1. Overview', '2. Performance', '3. Action Detail']) {
-          const view = dialog.getByRole('button', { name, exact: true });
-          await view.click();
-          assert.equal(await view.getAttribute('aria-pressed'), 'true');
-          assert.equal(await dialog.locator('figure img').evaluate(async img => { await img.decode(); return img.naturalWidth > 0; }), true);
-          assert.ok((await dialog.locator('figcaption').innerText()).length > 50);
-        }
-        assert.equal(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth), true, `Dialog overflow at ${width}px`);
-        const dataset = await dialog.getByRole('link', { name: 'Download sample data (JSON)' }).getAttribute('href');
-        const response = await page.request.get(`http://127.0.0.1:4173${dataset}`);
-        assert.equal(response.ok(), true);
-        assert.equal((await response.json()).records.length, 6);
-        await page.keyboard.press('Escape');
-        await dialog.waitFor({ state: 'detached' });
-        // React effect cleanup can run after the dialog has detached.
-        await page.waitForFunction(el => el === document.activeElement, await card.elementHandle(), { timeout: 5000 });
-        assert.equal(await card.evaluate(el => el === document.activeElement), true, 'Restore focus to project card');
-      }
-      await page.locator('#projects').getByRole('button', { name: 'Agriculture', exact: false }).click();
-      await page.waitForFunction(() => document.querySelectorAll('#projects button[aria-label^="Read "]').length === 1);
-      assert.equal(await cards.count(), 1);
-      await page.locator('#projects').getByRole('button', { name: 'All', exact: false }).click();
-      await page.waitForFunction(() => document.querySelectorAll('#projects button[aria-label^="Read "]').length === 5);
-      assert.equal(await cards.count(), 5);
-      console.log(`PASS: ${width}px five project dialogs, 15 images, captions, data downloads, filters and focus restoration`);
-    }
-    assert.deepEqual(errors, []);
-    // Deliberately do not send external messages. Inbox delivery is a separate launch gate.
-  } finally { await browser.close(); }
-})().catch(error => { console.error(error); process.exitCode = 1; });
+
+    const form = page.locator('form');
+    assert.equal(await form.getAttribute('method'), 'POST');
+    assert.equal(await form.getAttribute('action'), 'https://formsubmit.co/zainh0277@gmail.com');
+    await page.getByLabel('Your name', { exact: true }).fill('Validation test');
+    await page.getByLabel('Your email', { exact: true }).fill('invalid-email');
+    await page.getByLabel('Message', { exact: true }).fill('Browser check only, nothing is sent.');
+    assert.equal(await form.evaluate(f => f.checkValidity()), false);
+    await page.getByLabel('Your email', { exact: true }).fill('test@example.com');
+    assert.equal(await form.evaluate(f => f.checkValidity()), true);
+    console.log(`PASS ${width}x${height}`);
+  }
+
+  // Every link inside the site leads somewhere.
+  for (const href of await page.locator('a[href^="#"]').evaluateAll(all => all.map(a => a.getAttribute('href')))) {
+    assert.equal(await page.locator(href).count(), 1, `Missing target ${href}`);
+  }
+  const cv = await page.request.get(new URL('/Zain_Hassan_CV.pdf', url).href);
+  assert.equal(cv.status(), 200);
+  assert.deepEqual(errors, []);
+  console.log('PASS links, CV and script errors');
+} finally {
+  await browser.close();
+}
